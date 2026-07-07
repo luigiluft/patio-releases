@@ -1,0 +1,325 @@
+<title>Pátio — an infinite canvas where coding agents work in concert</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A native Windows workspace where every node is a real terminal running Claude Code, Codex, or a shell — connected, on a canvas you can see.">
+<style>
+  :root {
+    --ground: #0a0a0e;
+    --surface: #15151d;
+    --surface-2: #1b1c25;
+    --line: #26262f;
+    --ink: #f3f4f8;
+    --muted: #8b8d98;
+    --faint: #5a5c66;
+    --blue: #0a84ff;
+    --green: #34c759;
+    --edge: #3d4a63;
+    --amber: #d6aa54;
+    --maxw: 1080px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--ground); color: var(--ink);
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased; line-height: 1.6; overflow-x: hidden;
+  }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+  code, .mono { font-family: "Cascadia Code", "Cascadia Mono", ui-monospace, monospace; }
+
+  h1, h2, h3 { font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 700;
+    letter-spacing: -0.02em; text-wrap: balance; margin: 0; }
+  .eyebrow { font-family: "Cascadia Code", monospace; font-size: 12.5px; letter-spacing: 0.14em;
+    text-transform: uppercase; color: var(--blue); margin: 0 0 14px; }
+
+  /* ---- hero ---- */
+  .hero { position: relative; min-height: 92vh; display: flex; align-items: center;
+    border-bottom: 1px solid var(--line); overflow: hidden; }
+  #heroCanvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  .hero::after { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: radial-gradient(120% 90% at 50% 40%, transparent 40%, var(--ground) 100%); }
+  .hero .wrap { position: relative; z-index: 2; }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; }
+  .brand .mark { width: 34px; height: 34px; }
+  .brand .name { font-family: "Segoe UI Variable Display", sans-serif; font-weight: 700; font-size: 19px; }
+  h1 { font-size: clamp(38px, 6.4vw, 74px); line-height: 1.02; max-width: 15ch; }
+  .lede { font-size: clamp(16px, 2vw, 20px); color: var(--muted); max-width: 56ch; margin: 26px 0 40px; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 14px 24px; border-radius: 12px;
+    font-weight: 650; font-size: 15.5px; text-decoration: none; border: 1px solid transparent;
+    transition: transform .12s ease, background .12s ease, border-color .12s ease; }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-primary:hover { transform: translateY(-1px); background: #1f90ff; }
+  .btn-ghost { color: var(--ink); border-color: var(--line); background: rgba(255,255,255,.02); }
+  .btn-ghost:hover { border-color: #3a3b46; }
+  .meta { color: var(--faint); font-size: 13px; margin-top: 16px; }
+  .meta .mono { color: var(--muted); }
+
+  section { padding: 96px 0; border-bottom: 1px solid var(--line); }
+  section h2 { font-size: clamp(28px, 4vw, 42px); max-width: 20ch; }
+  .section-lede { color: var(--muted); font-size: 17px; max-width: 60ch; margin-top: 18px; }
+
+  /* ---- differentiator: two nodes + a live edge ---- */
+  .diff-stage { margin-top: 52px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 0;
+    align-items: center; }
+  .term { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+    box-shadow: 0 12px 40px rgba(0,0,0,.45); }
+  .term-bar { display: flex; align-items: center; gap: 9px; padding: 9px 14px; background: var(--surface-2);
+    border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+  .term-bar .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .term-body { padding: 16px; font-family: "Cascadia Code", monospace; font-size: 12.5px; color: #c9cbd4;
+    line-height: 1.7; min-height: 118px; }
+  .term-body .p { color: var(--green); }
+  .term-body .c { color: var(--blue); }
+  .link-mid { display: flex; flex-direction: column; align-items: center; padding: 0 20px; color: var(--faint); }
+  .link-mid svg { display: block; }
+  .link-mid span { font-family: "Cascadia Code", monospace; font-size: 11px; margin-top: 8px; letter-spacing: .04em; }
+
+  /* ---- feature grid ---- */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: 52px; }
+  .feat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 24px; }
+  .feat .ic { width: 30px; height: 30px; margin-bottom: 16px; }
+  .feat h3 { font-size: 17px; margin-bottom: 8px; }
+  .feat p { color: var(--muted); font-size: 14px; margin: 0; line-height: 1.55; }
+
+  /* ---- gestures ---- */
+  .gestures { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px 40px; margin-top: 44px; }
+  .g { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .g .k { font-family: "Cascadia Code", monospace; font-size: 12.5px; color: #dfe2ec;
+    background: var(--surface-2); border: 1px solid var(--line); border-radius: 7px; padding: 5px 10px;
+    white-space: nowrap; min-width: 140px; text-align: center; }
+  .g .w { color: var(--muted); font-size: 14.5px; }
+
+  /* ---- ethos ---- */
+  .ethos { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 40px; }
+  .chip { font-family: "Cascadia Code", monospace; font-size: 13px; color: var(--muted);
+    border: 1px solid var(--line); border-radius: 999px; padding: 9px 16px; }
+  .chip b { color: var(--green); font-weight: 400; }
+
+  /* ---- download ---- */
+  .dl { text-align: center; border-bottom: none; }
+  .dl h2 { margin: 0 auto; }
+  .dl .cta-row { justify-content: center; margin-top: 34px; }
+  .note { max-width: 52ch; margin: 26px auto 0; color: var(--faint); font-size: 13.5px; line-height: 1.6; }
+  .note b { color: var(--muted); font-weight: 600; }
+
+  footer { padding: 40px 0 64px; color: var(--faint); font-size: 13px; }
+  footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+
+  @media (max-width: 760px) {
+    .diff-stage { grid-template-columns: 1fr; gap: 22px; }
+    .link-mid { transform: rotate(90deg); padding: 8px 0; }
+    .grid { grid-template-columns: 1fr; }
+    .gestures { grid-template-columns: 1fr; }
+    section { padding: 68px 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { #heroCanvas { display: none; } }
+</style>
+
+<!-- ================= HERO ================= -->
+<header class="hero">
+  <canvas id="heroCanvas"></canvas>
+  <div class="wrap">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 256 256" aria-hidden="true">
+        <rect x="8" y="8" width="240" height="240" rx="56" fill="#17171e"/>
+        <line x1="87" y1="95" x2="172" y2="85" stroke="#3d4a63" stroke-width="13" stroke-linecap="round"/>
+        <line x1="90" y1="104" x2="130" y2="179" stroke="#3d4a63" stroke-width="13" stroke-linecap="round"/>
+        <line x1="172" y1="90" x2="132" y2="176" stroke="#3d4a63" stroke-width="13" stroke-linecap="round"/>
+        <circle cx="87" cy="95" r="28" fill="#0a84ff"/><circle cx="172" cy="85" r="24" fill="#0a84ff"/>
+        <circle cx="130" cy="180" r="28" fill="#34c759"/>
+      </svg>
+      <span class="name">Pátio</span>
+    </div>
+    <h1>An infinite canvas where coding agents work in concert.</h1>
+    <p class="lede">Every node is a real terminal running Claude Code, Codex, or a shell —
+      wired to each other, dropping notes, running on schedules. One spatial workspace,
+      fully native to Windows.</p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="#download">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download for Windows
+      </a>
+      <a class="btn btn-ghost" href="#how">See how it works</a>
+    </div>
+    <p class="meta"><span class="mono">v0.1.0</span> · Windows 10 / 11 · 64-bit · <span class="mono">106 MB</span> · no account, no telemetry</p>
+  </div>
+</header>
+
+<!-- ================= DIFFERENTIATOR ================= -->
+<section id="how">
+  <div class="wrap">
+    <p class="eyebrow">The difference</p>
+    <h2>Agents that actually talk to each other.</h2>
+    <p class="section-lede">Draw an edge between two terminals and one agent can hand work to the next —
+      delivered only when the receiver is idle, never mid-<code>vim</code>. No brittle scraping of terminal
+      output, no blind paste into whatever happens to be running.</p>
+
+    <div class="diff-stage">
+      <div class="term">
+        <div class="term-bar"><span class="dot" style="background:var(--green)"></span> claude · planner</div>
+        <div class="term-body">
+          <div><span class="c">›</span> plan the refactor, then</div>
+          <div>&nbsp;&nbsp;hand the file list to the coder</div>
+          <div><span class="p">✓</span> patio send coder "start on auth.ts"</div>
+        </div>
+      </div>
+      <div class="link-mid" aria-hidden="true">
+        <svg width="70" height="24" viewBox="0 0 70 24"><defs><marker id="ah" markerWidth="7" markerHeight="7" refX="5" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7z" fill="#34c759"/></marker></defs><line x1="2" y1="12" x2="60" y2="12" stroke="#34c759" stroke-width="2.5" marker-end="url(#ah)"/></svg>
+        <span>delivered</span>
+      </div>
+      <div class="term">
+        <div class="term-bar"><span class="dot" style="background:var(--blue)"></span> claude · coder</div>
+        <div class="term-body">
+          <div><span class="c">›</span> start on auth.ts</div>
+          <div>&nbsp;&nbsp;reading auth.ts…</div>
+          <div>&nbsp;&nbsp;<span style="color:var(--faint)">▍</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FEATURES ================= -->
+<section>
+  <div class="wrap">
+    <p class="eyebrow">What's inside</p>
+    <h2>A real terminal at every node — not a chat box.</h2>
+    <div class="grid">
+      <div class="feat">
+        <svg class="ic" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="16" rx="3" stroke="#0a84ff" stroke-width="1.8"/><path d="M7 9l3 3-3 3M13 15h4" stroke="#0a84ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3>True terminals</h3>
+        <p>A proven VT core (Alacritty) drives real TUIs — <code>vim</code>, <code>lazygit</code>, <code>htop</code> — with 24-bit color, mouse, and reflow.</p>
+      </div>
+      <div class="feat">
+        <svg class="ic" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="7" r="2.5" stroke="#34c759" stroke-width="1.8"/><circle cx="18" cy="7" r="2.5" stroke="#0a84ff" stroke-width="1.8"/><circle cx="12" cy="18" r="2.5" stroke="#0a84ff" stroke-width="1.8"/><path d="M8 8l8 0M7 9l4 7M17 9l-4 7" stroke="#3d4a63" stroke-width="1.6"/></svg>
+        <h3>Gated messaging</h3>
+        <p>Agent→agent delivery over an authenticated pipe, held until the receiver is ready and never into a full-screen app.</p>
+      </div>
+      <div class="feat">
+        <svg class="ic" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="16" height="16" rx="2.5" stroke="#d6aa54" stroke-width="1.8"/><path d="M8 9h8M8 13h8M8 17h5" stroke="#d6aa54" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <h3>Sticky notes</h3>
+        <p>Plain-Markdown notes agents can append to. Open them in Obsidian or VS Code — appends merge onto your edits.</p>
+      </div>
+      <div class="feat">
+        <svg class="ic" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8" stroke="#0a84ff" stroke-width="1.8"/><path d="M12 8v4l3 2" stroke="#0a84ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3>Schedules &amp; roles</h3>
+        <p>Give an agent a role, or a prompt on an interval. Missed ticks while closed are dropped, never replayed in a burst.</p>
+      </div>
+      <div class="feat">
+        <svg class="ic" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#34c759" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3>Exact done, not guessing</h3>
+        <p>A toast the moment an agent truly finishes — driven by process events and hooks, not a "looks idle" guess.</p>
+      </div>
+      <div class="feat">
+        <svg class="ic" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 4v5c0 4-3 7-7 9-4-2-7-5-7-9V7l7-4z" stroke="#0a84ff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <h3>Local-first</h3>
+        <p>Your workspace is a folder of JSON + Markdown. No cloud, no account, zero telemetry. It's yours.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= GESTURES ================= -->
+<section>
+  <div class="wrap">
+    <p class="eyebrow">Learn it in ten seconds</p>
+    <h2>The whole workspace is direct.</h2>
+    <div class="gestures">
+      <div class="g"><span class="k">Double-click</span><span class="w">place an agent</span></div>
+      <div class="g"><span class="k">Shift + dbl-click</span><span class="w">drop a sticky note</span></div>
+      <div class="g"><span class="k">Alt-drag&nbsp;&nbsp;o → o</span><span class="w">connect two agents</span></div>
+      <div class="g"><span class="k">Ctrl + dbl-click</span><span class="w">give an agent a role</span></div>
+      <div class="g"><span class="k">Scroll / drag</span><span class="w">zoom / pan the canvas</span></div>
+      <div class="g"><span class="k">Ctrl + 0</span><span class="w">overview · F1 for help</span></div>
+    </div>
+    <div class="ethos">
+      <span class="chip"><b>native</b> WinUI 3 — no Electron</span>
+      <span class="chip"><b>local</b> plain JSON + Markdown</span>
+      <span class="chip"><b>private</b> zero telemetry</span>
+      <span class="chip"><b>auto-updating</b> stays current on its own</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= DOWNLOAD ================= -->
+<section id="download" class="dl">
+  <div class="wrap">
+    <p class="eyebrow">Get Pátio</p>
+    <h2>Download &amp; open. Your first agent is one double-click away.</h2>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://github.com/luigiluft/patio-releases/releases/latest/download/Patio-win-Setup.exe">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19h16" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download for Windows
+      </a>
+      <a class="btn btn-ghost mono" href="https://github.com/luigiluft/patio-releases/releases">All releases</a>
+    </div>
+    <p class="meta"><span class="mono">Patio-win-Setup.exe</span> · installs to your user folder · updates itself</p>
+    <p class="note"><b>Heads up:</b> this build isn't code-signed yet, so Windows SmartScreen may
+      say "Windows protected your PC." Click <b>More info → Run anyway</b> — the installer is safe.
+      A signed build is on the way.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Pátio — a native Windows canvas for coding agents.</span>
+    <span class="mono">v0.1.0 · Windows counterpart to Maestri</span>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var c = document.getElementById('heroCanvas');
+  if (!c || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var ctx = c.getContext('2d'), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  var W, H, nodes, edges;
+  var PALETTE = ['#0a84ff', '#0a84ff', '#34c759', '#0a84ff', '#34c759'];
+
+  function resize() {
+    W = c.clientWidth; H = c.clientHeight;
+    c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    build();
+  }
+  function build() {
+    var n = Math.max(5, Math.min(9, Math.round(W / 190)));
+    nodes = [];
+    for (var i = 0; i < n; i++) {
+      nodes.push({
+        x: Math.random() * W, y: Math.random() * H,
+        vx: (Math.random() - 0.5) * 0.16, vy: (Math.random() - 0.5) * 0.16,
+        r: 5 + Math.random() * 4, col: PALETTE[i % PALETTE.length]
+      });
+    }
+    edges = [];
+    for (var a = 0; a < nodes.length; a++)
+      for (var b = a + 1; b < nodes.length; b++)
+        if (Math.random() < 0.28) edges.push({ a: a, b: b, phase: Math.random() * Math.PI * 2 });
+  }
+  var t = 0;
+  function frame() {
+    t += 0.016;
+    ctx.clearRect(0, 0, W, H);
+    for (var i = 0; i < nodes.length; i++) {
+      var p = nodes[i];
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 40 || p.x > W - 40) p.vx *= -1;
+      if (p.y < 40 || p.y > H - 40) p.vy *= -1;
+    }
+    for (var e = 0; e < edges.length; e++) {
+      var A = nodes[edges[e].a], B = nodes[edges[e].b];
+      var pulse = 0.5 + 0.5 * Math.sin(t * 0.8 + edges[e].phase);
+      ctx.strokeStyle = 'rgba(61,74,99,' + (0.18 + pulse * 0.22) + ')';
+      ctx.lineWidth = 1 + pulse * 0.8;
+      ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+    }
+    for (var j = 0; j < nodes.length; j++) {
+      var q = nodes[j];
+      ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, Math.PI * 2);
+      ctx.fillStyle = q.col; ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1;
+    }
+    requestAnimationFrame(frame);
+  }
+  window.addEventListener('resize', resize);
+  resize(); frame();
+})();
+</script>
